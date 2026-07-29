@@ -23,6 +23,8 @@ A sales rep or manager edits an Opportunity and changes `StageName` to an earlie
 1. **Given** an Opportunity currently at "Negotiation/Review", **When** a user without the bypass permission updates `StageName` to "Qualification", **Then** the update is rejected with a validation error.
 2. **Given** an Opportunity currently at "Closed Won", **When** a user without the bypass permission updates `StageName` to any open stage, **Then** the update is rejected with a validation error.
 3. **Given** an Opportunity currently at "Qualification", **When** a user without the bypass permission updates `StageName` to "Negotiation/Review" (a forward move), **Then** the update succeeds normally.
+4. **Given** an Opportunity currently at "Closed Won", **When** a user without the bypass permission updates `StageName` to "Closed Lost", **Then** the update is rejected with a validation error, even though `OpportunityStage.SortOrder` for "Closed Lost" (10) is numerically higher than "Closed Won" (9).
+5. **Given** an Opportunity currently at "Closed Lost", **When** a user without the bypass permission updates `StageName` to "Closed Won", **Then** the update is rejected with a validation error.
 
 ---
 
@@ -61,13 +63,15 @@ A bulk data operation (Data Loader, an integration, or an Apex batch) updates 20
 - What happens when the **new value equals the old value**? → No-op for guard purposes; allowed.
 - What happens when a user with the bypass permission is part of a **bulk update mixed with non-bypassed users**? → Not applicable — DML runs under one running user's permission set assignments per transaction; the guard checks the running user once per invocation, not per record.
 - What happens when an Opportunity moves from a **closed stage back to an open stage** (e.g. Closed Won → Qualification)? → Rejected (covered by Acceptance Scenario 1.2), same as any backward move.
+- What happens when an Opportunity moves **between the two closed stages** (Closed Won → Closed Lost, or Closed Lost → Closed Won)? → Rejected in both directions, regardless of `SortOrder`. **Corrected during spec review**: this org's real `OpportunityStage` data has `Closed Won` at `SortOrder 9` and `Closed Lost` at `SortOrder 10` — a higher SortOrder than Closed Won. A rule based on `SortOrder` comparison alone would incorrectly *allow* Closed Won → Closed Lost (10 is not less than 9) while blocking the reverse direction only by accident of that numbering. Reversing either closed outcome is a forecast-integrity violation the same way reopening a closed deal is, so this case is guarded explicitly by checking `IsClosed` independent of `SortOrder`, not inferred from it.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
 - **FR-001**: System MUST reject an Opportunity update when `StageName` changes to a stage with a lower `OpportunityStage.SortOrder` than the record's prior `StageName`, unless the running user holds the bypass Custom Permission.
-- **FR-002**: System MUST allow an Opportunity update when `StageName` changes to a stage with an equal or higher `SortOrder` than the prior value.
+- **FR-001a**: System MUST reject an Opportunity update when both the prior and new `StageName` are closed stages (`IsClosed = true`) and the two differ (i.e. Closed Won ↔ Closed Lost in either direction), unless the running user holds the bypass Custom Permission. This check is evaluated independently of `SortOrder` — it MUST NOT be inferred from `SortOrder` comparison alone (see spec-review correction under Edge Cases).
+- **FR-002**: System MUST allow an Opportunity update when `StageName` changes to a stage with an equal or higher `SortOrder` than the prior value, **and** the transition is not a closed-to-closed flip covered by FR-001a.
 - **FR-003**: System MUST allow all Opportunity updates where `StageName` is unchanged, regardless of the current stage.
 - **FR-004**: System MUST NOT evaluate this guard on Opportunity insert.
 - **FR-005**: System MUST expose the bypass as a Custom Permission (`Bypass_Stage_Guard`) grantable via a dedicated Permission Set, checked via `FeatureManagement.checkPermission`.
@@ -84,7 +88,7 @@ A bulk data operation (Data Loader, an integration, or an Apex batch) updates 20
 
 ### Measurable Outcomes
 
-- **SC-001**: 100% of unauthorized backward `StageName` transitions (single-record and bulk) are rejected in testing, with zero false positives on same-or-forward transitions.
+- **SC-001**: 100% of unauthorized backward `StageName` transitions (single-record and bulk), including closed-to-closed flips (FR-001a), are rejected in testing, with zero false positives on same-or-forward transitions.
 - **SC-002**: Users holding the bypass permission can move any Opportunity's stage backward with 0 rejections attributable to this guard.
 - **SC-003**: A 200-record mixed-transition bulk update completes in a single trigger invocation with 0 additional SOQL queries per record (bulk-safe).
 - **SC-004**: Apex test coverage for the new trigger/handler class is ≥ 90%, with all four Apex Requirements above independently assertable in test methods.
