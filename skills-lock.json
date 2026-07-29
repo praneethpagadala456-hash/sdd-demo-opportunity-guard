@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "skills": {
+    "experience-lwc-generate": {
+      "source": "forcedotcom/sf-skills",
+      "sourceType": "github",
+      "skillPath": "skills/experience-lwc-generate/SKILL.md",
+      "computedHash": "3ac817c73f72267ff580186491488c87b1542a4dd6050e492d438f1257db970c"
+    },
+    "platform-apex-generate": {
+      "source": "forcedotcom/sf-skills",
+      "sourceType": "github",
+      "skillPath": "skills/platform-apex-generate/SKILL.md",
+      "computedHash": "7cab235d2b58cb291ffa96da569e65ed1c90a915a8e5d29155f7120a8748fde8"
+    },
+    "platform-metadata-api-context-get": {
+      "source": "forcedotcom/sf-skills",
+      "sourceType": "github",
+      "skillPath": "skills/platform-metadata-api-context-get/SKILL.md",
+      "computedHash": "c1efdce63f79e4fe8b4fa1f115397aa95b5566230f8c9a270e4926b7e3ea281e"
+    },
+    "platform-metadata-deploy": {
+      "source": "forcedotcom/sf-skills",
+      "sourceType": "github",
+      "skillPath": "skills/platform-metadata-deploy/SKILL.md",
+      "computedHash": "bd97f848860af98049a73a76933a01b6b94c65d588d14cb26b80b45095103bd4"
+    }
+  }
+}
