@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Stage Guard Bypass</label>
+    <description>Grants the Bypass Stage Guard custom permission, exempting the holder from the Opportunity Stage regression guard trigger.</description>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>Bypass_Stage_Guard</name>
+    </customPermissions>
+</PermissionSet>
