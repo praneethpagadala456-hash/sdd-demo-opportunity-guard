@@ -7,7 +7,9 @@ private class OpportunityTriggerHandlerTest {
 
     @testSetup
     static void setup() {
-        Account acc = new Account(Name = 'Stage Guard Test Account');
+        // Total_Amount__c is a required custom field on Account in this org (confirmed via
+        // sf sobject describe -s Account) -- not part of the standard Account schema.
+        Account acc = new Account(Name = 'Stage Guard Test Account', Total_Amount__c = 0);
         insert acc;
 
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -24,10 +26,15 @@ private class OpportunityTriggerHandlerTest {
             EmailEncodingKey = 'UTF-8',
             LanguageLocaleKey = 'en_US'
         );
-        insert bypassUser;
+        // User + PermissionSetAssignment are "setup objects" -- inserting them in the same
+        // transaction as the non-setup Account insert above throws MIXED_DML_OPERATION.
+        // System.runAs() gives setup-object DML its own DML context, avoiding the conflict.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert bypassUser;
 
-        PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = 'Stage_Guard_Bypass' LIMIT 1];
-        insert new PermissionSetAssignment(AssigneeId = bypassUser.Id, PermissionSetId = ps.Id);
+            PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = 'Stage_Guard_Bypass' LIMIT 1];
+            insert new PermissionSetAssignment(AssigneeId = bypassUser.Id, PermissionSetId = ps.Id);
+        }
     }
 
     private static Opportunity newOpp(String name, String stage, Id accountId) {
