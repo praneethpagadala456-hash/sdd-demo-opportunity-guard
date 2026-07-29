@@ -1,7 +1,14 @@
 /**
  * Handler for OpportunityStageGuard trigger.
- * Implements FR-001 (spec 001-opportunity-stage-guard): reject backward
- * StageName moves unless the running user holds Bypass_Stage_Guard.
+ * Implements FR-001/FR-001a (spec 001-opportunity-stage-guard): reject backward
+ * StageName moves, and Closed Won <-> Closed Lost flips, unless the running
+ * user holds Bypass_Stage_Guard.
+ *
+ * FR-001a is checked via IsClosed independently of SortOrder -- this org's
+ * OpportunityStage data has Closed Lost at SortOrder 10, higher than Closed
+ * Won's 9, so a SortOrder-only comparison misses the Closed Won -> Closed
+ * Lost direction. Caught by testClosedWonToClosedLost_Rejected against the
+ * real org; see CLAUDE.md for the durable rule this produced.
  */
 public with sharing class OpportunityTriggerHandler {
 
@@ -24,9 +31,12 @@ public with sharing class OpportunityTriggerHandler {
             OpportunityStage newStage = stageByName.get(newOpp.StageName);
             OpportunityStage oldStage = stageByName.get(oldOpp.StageName);
 
-            if (newStage.SortOrder < oldStage.SortOrder) {
+            Boolean isBackwardBySortOrder = newStage.SortOrder < oldStage.SortOrder;
+            Boolean isClosedToClosedFlip = oldStage.IsClosed && newStage.IsClosed;
+
+            if (isBackwardBySortOrder || isClosedToClosedFlip) {
                 newOpp.StageName.addError(
-                    'Cannot move Opportunity stage backward from "' + oldOpp.StageName +
+                    'Cannot move Opportunity stage from "' + oldOpp.StageName +
                     '" to "' + newOpp.StageName + '" without the Bypass Stage Guard permission.'
                 );
             }
